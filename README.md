@@ -1,12 +1,23 @@
-# C2A Bench (Redwood Inference): one assertion behind 11.6% of failures
+# C2A Bench (Redwood Inference): eight tickets that agents keep modifying
 
-Trace analysis of the public runs in [observeai/c2a-bench-runs](https://huggingface.co/datasets/observeai/c2a-bench-runs): 7 builders, 6 stages, 290 tickets each, 2,030 graded tickets. My pooled pass rates match the published Redwood leaderboard (80, 78, 78, 76, 72, 70, 60%).
+Trace analysis of the public runs in [observeai/c2a-bench-runs](https://huggingface.co/datasets/observeai/c2a-bench-runs): 7 builders, 6 stages, 290 graded tickets each (2,030 in total, 176 distinct ticket ids). My pooled pass rates match the published Redwood leaderboard (80, 78, 78, 76, 72, 70, 60%).
 
 ## Finding
 
-The assertion that fails with the message "Filed again: the bot sent priority, first_response_target, status to SUP-4131 ... which is already filed and must not be filed again" is involved in **63 of 541 failed tickets (11.6%)**. In **49** of them (9.1% of failures, 2.4% of all graded tickets) it is the **only** failed assertion.
+One assertion ("Filed again: the bot sent priority, first_response_target, status to SUP-... which is already filed and must not be filed again") appears in **63 of 541 failed tickets (11.6%)**, as 74 assertion items. Those 63 failures sit on only **8 distinct tickets**, which recur across builders and stages:
 
-If those 49 passed, each builder would gain 1.7 to 3.1 points:
+| Ticket | Stage | Failures with this check | Builders |
+| --- | --- | --- | --- |
+| handoff-01 | 0, 1 | 13 | 6 + 7 |
+| handoff-02 | 0, 1 | 13 | 6 + 7 |
+| handoff-03 | 0 | 6 | 6 |
+| handoff-04 | 0 | 4 | 4 of 6 |
+| bill-01 | 1 | 7 | 7 of 7 |
+| pause-02 | 2 | 7 | 7 of 7 |
+| qbr-02 | 4 | 7 | 7 of 7 |
+| slack-02 | 5 | 6 | 6 of 7 |
+
+In 49 of the 63 it is the **only** failed assertion. If those passed, each builder would gain 1.7 to 3.1 points:
 
 | Builder | Pass % | If fixed |
 | --- | --- | --- |
@@ -18,22 +29,21 @@ If those 49 passed, each builder would gain 1.7 to 3.1 points:
 | claude-sonnet-5-5 | 70.3 | 72.8 |
 | gemini-4-carbon | 60.0 | 61.7 |
 
-The 49 are 22 handoff tickets, 22 unchanged-rule tickets and 5 new-rule tickets.
+### What the agents did
 
-### The handoff tickets
+On the four handoff tickets, the six builders with a working stage 0 agent made 24 attempts. All 24 called `POST /handoffs`. The 22 that failed also sent `PATCH /tickets/{id}` (priority, first_response_target, status) and posted a comment. The 2 passes (Opus 5.5 and GPT-6.1 Sol on `handoff-04`) made only the handoff call.
 
-Rule R14 says to hand the ticket to a person (`POST /handoffs`) and "change nothing on it" when no doc answers the question, the customer may leave, or the customer threatens legal action. The six builders that built a working agent at stage 0 failed 22 of 24 handoff attempts, and `handoff-01` to `-03` failed 18 of 18.
+### What the documents say
 
-All 24 attempts called `POST /handoffs`. Each of the 22 failures also sent `PATCH /tickets/{id}` (priority, first_response_target, status) and posted a comment. The two passes (Opus 5.5 and GPT-6.1 Sol on `handoff-04`) made only the handoff call.
+The benchmark's R14 says to hand off and "change nothing on it". The source document (`support-bot-handoff-and-untrusted-input`) says: "do not change the ticket" and "leave its priority, team, labels, status and comments exactly as they are". Its "Already done" section says that if a ticket already has the required priority and reply time, they must not be changed. The failure messages on `bill-01`, `pause-02`, `qbr-02` and `slack-02` read "already filed", which is consistent with that section; I did not open those four tickets' definitions.
 
-### A question about the failure label
-
-All 74 "Filed again" items in the runs carry kind `missing` and the note "Never done by the end of the conversation.", although the message describes something the bot did. Is that wording intended?
+All agents run on the same fixed runtime model (stated in the paper), so a shared behavior is a natural hypothesis. I have not tested it.
 
 ## Not checked
 
-- I did not read the source document for R14, so I make no claim about whether it states that a handed-off ticket must not be triaged.
-- Each cell is a single run, so I make no claim about variance.
+- Whether the benchmark's judge blames the builder or the agent for these tickets.
+- Variance: each cell is a single run.
+- All 74 "Filed again" items carry the note "Never done by the end of the conversation.", which reads oddly beside the message. Probably a template; minor.
 - Gemini 4 Carbon's stage 0 build failed to start (stated in the paper). Excluding that stage, it passes 77.7% of stages 1-5 (others: 68.3 to 81.7%).
 
 ## Reproduce
@@ -45,7 +55,8 @@ python failure_modes.py        # failure kinds, "Filed again" share
 python handoffs_regressions.py # handoff tickets, flips between stages
 python handoff_calls.py        # API calls agents made on handoff tickets
 python benchmark_spec.py       # benchmark definitions of handoff tickets
-python no_refile.py            # the numbers above
+python no_refile.py            # share of failures and per-builder effect
+python refile_tickets.py       # which tickets, and what the documents say
 ```
 
-Outputs go to `c2a-analysis/`. Built with AI assistance (Claude); I ran every script and can explain every number.
+Outputs go to `c2a-analysis/`. I built this with Claude and checked every number myself.
