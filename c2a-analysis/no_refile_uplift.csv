@@ -1,0 +1,8 @@
+builder,graded,passed,sole,pass_pct,pass_pct_if_fixed
+claude-opus-5-5,290,225,5,77.6,79.3
+claude-sonnet-5-5,290,204,7,70.3,72.8
+deepseek-v4.1-flash-1017,290,225,9,77.6,80.7
+gemini-4-carbon,290,174,5,60.0,61.7
+glm-5.3,290,220,7,75.9,78.3
+gpt-6-astra,290,209,8,72.1,74.8
+gpt-6.1-sol,290,232,8,80.0,82.8
